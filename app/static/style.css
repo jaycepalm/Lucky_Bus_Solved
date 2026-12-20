@@ -621,7 +621,16 @@ h2 {
     .map-brand-name { font-size: 15px; font-weight: 500; color: var(--text); }
     .map-buttons { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
 
-    .leaflet-bottom { bottom: var(--sheet-offset); transition: bottom 0.25s; }
+    /* Lock the page so it never scrolls or bounces: on iPhone a page bounce at the
+       bottom edge is what triggers Safari's tab-switching gesture. */
+    html, body {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    .leaflet-bottom { bottom: var(--sheet-offset); transition: bottom 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
     .leaflet-control-zoom.leaflet-bar { display: none !important; }   /* pinch to zoom */
 
     /* bottom sheet */
@@ -635,18 +644,24 @@ h2 {
         border-radius: 34px 34px 0 0;
         box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.45);
         transform: translateY(calc(100% - var(--sheet-offset)));
-        transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+        transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
         z-index: 1000;
-        touch-action: none;
+        touch-action: none;              /* drags are handled in app.js */
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        will-change: transform;
     }
     .panel.dragging { transition: none; }
+    html:has(.panel.dragging) .leaflet-bottom { transition: none; }
 
     .sheet-handle {
         display: flex;
         justify-content: center;
         align-items: center;
         flex: none;
-        height: 28px;
+        height: 30px;
+        width: 100%;
         border: none;
         background: none;
         cursor: grab;
@@ -656,10 +671,19 @@ h2 {
 
     .brand { display: none; }
     .segmented { margin: 0 14px 12px; }
+    /* The list only scrolls when the sheet is fully open */
     .panel-body {
         padding: 0 14px calc(24px + env(safe-area-inset-bottom));
+        overflow-y: hidden;
+        overscroll-behavior: contain;
+        touch-action: none;
+    }
+    .panel.sheet-full .panel-body {
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
         touch-action: pan-y;
     }
+    .chips { touch-action: pan-x; }
 
     .chips {
         flex-wrap: nowrap;
@@ -670,7 +694,7 @@ h2 {
     }
     .chips::-webkit-scrollbar { display: none; }
 
-    #next { touch-action: none; cursor: grab; }   /* the card doubles as a drag handle */
+    .field select, .field input { -webkit-user-select: auto; user-select: auto; }
 
     .leaflet-popup-content { margin: 8px 14px; }
     .pop-eta { font-size: 16px; }

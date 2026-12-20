@@ -212,6 +212,10 @@ function animateTo(marker, to, ms = 1500) {
 }
 
 // ======================================================== bottom sheet ===
+// Google-Maps-style sheet: drag anywhere on it, flick to jump a size, rubber-band
+// at the ends. The list only scrolls when the sheet is fully open; pulling down
+// from the top of the list collapses it. The page itself never scrolls, so iOS
+// Safari doesn't turn our drags into its own swipe gestures.
 
 let sheetState = "peek";
 let sheetOffset = 0;
@@ -221,8 +225,12 @@ function sheetHeights() {
     const full = panel.offsetHeight;
     const live = !$("tab-live").hidden;
     const anchor = live ? $("next") : document.querySelector(".segmented");
-    const peek = anchor.offsetTop + anchor.offsetHeight + 8;   // stop before the notice below
-    return { peek: Math.min(peek, full), half: Math.min(Math.round(window.innerHeight * 0.55), full), full };
+    const peek = anchor.offsetTop + anchor.offsetHeight + 8;
+    return {
+        peek: Math.min(peek, full),
+        half: Math.min(Math.max(Math.round(window.innerHeight * 0.52), peek + 120), full),
+        full
+    };
 }
 
 function setSheetOffset(px) {
@@ -233,44 +241,121 @@ function setSheetOffset(px) {
 function setSheet(state) {
     if (!phone.matches) { setSheetOffset(0); return; }
     sheetState = state;
+    $("panel").classList.toggle("sheet-full", state === "full");
     setSheetOffset(sheetHeights()[state]);
     if (state !== "full") $("panel-body").scrollTop = 0;
 }
 
-(function setupSheetDrag() {
-    let startY = null, startOff = 0, moved = false;
+(function setupSheet() {
     const panel = $("panel");
-    const begin = e => {
+    const body = $("panel-body");
+    const ORDER = ["peek", "half", "full"];
+    let drag = null;   // {y0, x0, off0, mode, samples, fromHandle}
+    let lastTouch = 0; // phones fire a fake mouse click after a tap; ignore it
+
+    function rubber(off, h) {          // resist past the ends instead of stopping dead
+        if (off < h.peek) return h.peek - (h.peek - off) * 0.3;
+        if (off > h.full) return h.full + (off - h.full) * 0.3;
+        return off;
+    }
+
+    function start(x, y, target) {
         if (!phone.matches) return;
-        startY = e.clientY; startOff = sheetOffset; moved = false;
-        panel.classList.add("dragging");
-        e.currentTarget.setPointerCapture(e.pointerId);
-    };
-    const move = e => {
-        if (startY == null) return;
-        const dy = startY - e.clientY;
-        if (Math.abs(dy) > 4) moved = true;
+        drag = { x0: x, y0: y, off0: sheetOffset, mode: null, samples: [[performance.now(), y]],
+                 fromHandle: !!target.closest("#sheet-handle") };
+    }
+
+    // returns true when we're moving the sheet (caller then blocks the browser's own scroll)
+    function move(x, y) {
+        if (!drag) return false;
+        const dy = drag.y0 - y, dx = drag.x0 - x;
+        if (!drag.mode) {
+            // Claim a pull-down at the top of an open list right away, before the
+            // browser decides it's a scroll (otherwise iOS keeps the gesture).
+            const pullingDownAtTop = sheetState === "full" && body.scrollTop <= 0 && dy < 0;
+            if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return pullingDownAtTop;
+            if (Math.abs(dx) > Math.abs(dy)) { drag.mode = "ignore"; return false; }   // e.g. day chips
+            const listAtTop = body.scrollTop <= 0;
+            // Full sheet: the list scrolls, unless you pull down from its very top
+            drag.mode = (sheetState === "full" && !(dy < 0 && listAtTop) && !drag.fromHandle)
+                ? "scroll" : "sheet";
+            if (drag.mode === "sheet") {
+                panel.classList.add("dragging");
+                drag.y0 = y; drag.off0 = sheetOffset;
+            }
+        }
+        if (drag.mode !== "sheet") return false;
         const h = sheetHeights();
-        setSheetOffset(Math.max(h.peek, Math.min(h.full, startOff + dy)));
-    };
-    const end = () => {
-        if (startY == null) return;
-        startY = null;
-        panel.classList.remove("dragging");
-        const h = sheetHeights();
-        if (!moved) {                          // tap: step through the sizes
-            setSheet({ peek: "half", half: "full", full: "peek" }[sheetState]);
+        setSheetOffset(rubber(drag.off0 + (drag.y0 - y), h));
+        drag.samples.push([performance.now(), y]);
+        if (drag.samples.length > 12) drag.samples.shift();
+        return true;
+    }
+
+    function end() {
+        if (!drag) return;
+        const d = drag; drag = null;
+        if (d.mode !== "sheet") {
+            if (!d.mode && d.fromHandle) setSheet(ORDER[(ORDER.indexOf(sheetState) + 1) % 3]);   // tap handle
             return;
         }
-        const nearest = Object.entries(h).sort((a, b) =>
-            Math.abs(a[1] - sheetOffset) - Math.abs(b[1] - sheetOffset))[0][0];
-        setSheet(nearest);
-    };
-    [$("sheet-handle"), $("next")].forEach(el => {
-        el.addEventListener("pointerdown", begin);
-        el.addEventListener("pointermove", move);
-        el.addEventListener("pointerup", end);
-        el.addEventListener("pointercancel", end);
+        panel.classList.remove("dragging");
+        // velocity over the last 100 ms (px/ms, positive = finger moving up)
+        const now = performance.now();
+        const recent = d.samples.filter(([t]) => now - t < 100);
+        const pts = recent.length >= 2 ? recent : d.samples.slice(-2);
+        const [t0, y0] = pts[0], [t1, y1] = pts[pts.length - 1];
+        const v = pts.length >= 2 ? (y0 - y1) / Math.max(1, t1 - t0) : 0;
+        const h = sheetHeights();
+        let target;
+        if (Math.abs(v) > 0.35) {      // flick: next size in the direction of the flick
+            target = v > 0
+                ? (ORDER.find(s => h[s] > sheetOffset + 8) || "full")
+                : ([...ORDER].reverse().find(s => h[s] < sheetOffset - 8) || "peek");
+        } else {                       // slow drag: nearest size
+            target = ORDER.reduce((best, s) =>
+                Math.abs(h[s] - sheetOffset) < Math.abs(h[best] - sheetOffset) ? s : best, "peek");
+        }
+        setSheet(target);
+    }
+
+    // Touch (iPhone/Android). The stop list re-renders every few seconds, which can
+    // remove the element under the finger mid-drag; events then stop bubbling to the
+    // panel. So follow the finger on the exact element it touched (that keeps working
+    // even after it's detached). passive:false lets us stop the page from scrolling.
+    panel.addEventListener("touchstart", e => {
+        lastTouch = performance.now();
+        if (e.touches.length !== 1) return;
+        const t = e.target;
+        start(e.touches[0].clientX, e.touches[0].clientY, t);
+        const onMove = ev => {
+            if (ev.touches.length !== 1) return;
+            if (move(ev.touches[0].clientX, ev.touches[0].clientY) && ev.cancelable) ev.preventDefault();
+        };
+        const onEnd = () => {
+            lastTouch = performance.now();
+            t.removeEventListener("touchmove", onMove);
+            t.removeEventListener("touchend", onEnd);
+            t.removeEventListener("touchcancel", onEnd);
+            end();
+        };
+        t.addEventListener("touchmove", onMove, { passive: false });
+        t.addEventListener("touchend", onEnd);
+        t.addEventListener("touchcancel", onEnd);
+    }, { passive: true });
+
+    // Mouse (narrow desktop windows)
+    const realMouse = () => performance.now() - lastTouch > 800;
+    panel.addEventListener("mousedown", e => { if (realMouse()) start(e.clientX, e.clientY, e.target); });
+    window.addEventListener("mousemove", e => { if (drag && realMouse() && move(e.clientX, e.clientY)) e.preventDefault(); });
+    window.addEventListener("mouseup", () => { if (realMouse()) end(); });
+
+    // Keyboard / screen readers: the handle button cycles sizes
+    $("sheet-handle").addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setSheet(ORDER[(ORDER.indexOf(sheetState) + 1) % 3]);
+        }
     });
 })();
 
@@ -379,8 +464,11 @@ function render(data) {
         list.appendChild(li);
     });
 
-    // ---- bus + trail
-    if (bus) {
+    // ---- bus + trail (hidden outside service hours)
+    if (bus && data.in_service === false) {
+        if (busMarker) { map.removeLayer(busMarker); busMarker = null; }
+        trailLine.setLatLngs([]);
+    } else if (bus) {
         const pos = [bus.lat, bus.lon];
         const icon = busIcon(bus.heading, !live);
         if (!busMarker) {
@@ -590,7 +678,7 @@ async function runPlan() {
     const holidayLine = " Holidays and breaks can change these hours.";
     const foot = $("plan-foot");
     if (r.source === "model" && r.model) {
-        foot.textContent = `Ranges are ${Math.round(r.model.coverage * 100)}% prediction intervals. Tested day by day on ${r.model.days_test} days of history (each judged by a model that never saw it), ${Math.round(r.model.test_coverage * 100)}% of arrivals fell inside the range. Times are South Bend (ET).` + holidayLine;
+        foot.textContent = `About ${Math.round(r.model.test_coverage * 100)}% of arrivals land inside these ranges. We checked that against ${r.model.days_test} days of past trips the model had never seen. Times are South Bend (ET).` + holidayLine;
     } else if (r.source === "no_history") {
         foot.textContent = "The GPS history never caught the bus within 50 m of this stop, so only the posted schedule is shown." + holidayLine;
     } else {

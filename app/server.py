@@ -356,7 +356,11 @@ def poll_loop(feed):
             line = ROUTE_LINES[live_dir]
             s, off = line.locate(fix["lat"], fix["lon"], fix["heading"], fix["speed"] > 2)
 
-            if age > STALE_AFTER_SECONDS:
+            if not in_service_window(now):
+                # Outside posted hours the bus is off duty, even if it's parked near a
+                # stop (the Irish Way depot is ~100 m from The Bend).
+                status = "off_hours"
+            elif age > STALE_AFTER_SECONDS:
                 status = "stale"
             elif off > OFF_ROUTE_METERS:
                 status = "off_route"
@@ -417,6 +421,27 @@ app = Flask(__name__, static_folder="static", static_url_path="")
 @app.get("/")
 def index():
     return send_from_directory("static", "index.html")
+
+
+def _find_image(name):
+    """Look for an image in the repo's images/ folder (next to app/) or inside app/."""
+    for folder in (os.path.join("..", "images"), "images", "static"):
+        if os.path.isfile(os.path.join(folder, name)):
+            return folder
+    return None
+
+
+@app.get("/favicon.ico")
+@app.get("/apple-touch-icon.png")
+@app.get("/images/<path:name>")
+def images(name=None):
+    name = name or request.path.lstrip("/")
+    folder = _find_image(name)
+    if not folder:
+        return ("", 404)
+    resp = send_from_directory(folder, name)
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @app.get("/config.js")
