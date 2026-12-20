@@ -1,0 +1,49 @@
+{
+  "target_coverage": 0.9,
+  "test_coverage": 0.8987854251012146,
+  "fold_coverage": [
+    0.9875776397515528,
+    0.9117647058823529,
+    0.864516129032258,
+    0.8409090909090909,
+    0.8699186991869918
+  ],
+  "test_mean_width_min": 15.258598327636719,
+  "test_median_abs_error_min": 1.6793268033345532,
+  "conformal_margin_min": 2.36204018351237,
+  "n_rows": 741,
+  "days_test": 19,
+  "folds": 5,
+  "method": "cross-conformal quantile regression, folds split by operating day",
+  "feature_names": [
+    "visit_seq",
+    "trip_idx",
+    "sched_min_of_day",
+    "weekday",
+    "month",
+    "stop_Corby / St. Louis",
+    "stop_Holy Cross",
+    "stop_Library Circle",
+    "stop_Madison / Frances",
+    "stop_Main Circle",
+    "stop_Navarre / St. Joseph",
+    "stop_Notre Dame Apartments",
+    "stop_Saint Mary's",
+    "stop_The Bend",
+    "stop_Trader Joe's",
+    "stop_Washington / Notre Dame Ave",
+    "stop_Washington / St. Peter"
+  ],
+  "stops_with_history": [
+    "Corby / St. Louis",
+    "Library Circle",
+    "Madison / Frances",
+    "Main Circle",
+    "Navarre / St. Joseph",
+    "Notre Dame Apartments",
+    "The Bend",
+    "Trader Joe's",
+    "Washington / Notre Dame Ave",
+    "Washington / St. Peter"
+  ]
+}

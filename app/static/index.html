@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#181818">
+    <meta name="color-scheme" content="dark">
+    <title>Lucky Bus, Solved.</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Recolors CARTO's dark map tiles only (not the route, markers or controls):
+         background -> #111820 charcoal, roads -> muted slate, labels -> soft gray-blue -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <filter id="navy-base" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="0.0972 0.3270 0.0330 0 0.0415  0.1084 0.3647 0.0368 0 0.0661  0.1234 0.4150 0.0419 0 0.0936  0 0 0 1 0"/>
+        </filter>
+        <filter id="navy-labels" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="0.1991 0.6699 0.0676 0 0.0152  0.2015 0.6780 0.0684 0 0.0420  0.2039 0.6860 0.0693 0 0.0727  0 0 0 1 0"/>
+        </filter>
+    </svg>
+
+    <div class="app" id="app">
+
+        <!-- Map -->
+        <div class="map-wrap">
+            <div id="map"></div>
+
+            <!-- phone only: brand + status floating over the map -->
+            <div class="map-brand">
+                <span class="map-brand-name">Lucky Bus,</span>
+                <span class="tagline">Solved.</span>
+            </div>
+
+            <div class="map-buttons">
+                <button id="btn-follow" class="map-btn" title="Follow the bus" aria-label="Follow the bus">
+                    <svg viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0 0 13 3.06V1h-2v2.06A8.994 8.994 0 0 0 3.06 11H1v2h2.06A8.994 8.994 0 0 0 11 20.94V23h2v-2.06A8.994 8.994 0 0 0 20.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>
+                </button>
+                <button id="btn-route" class="map-btn" title="Show the whole route" aria-label="Show the whole route">
+                    <svg viewBox="0 0 24 24"><path d="M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3h-6zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3v6zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6h6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6v-6z"/></svg>
+                </button>
+            </div>
+            <div id="route-note" class="route-note" hidden>Route drawn as straight lines (road data unavailable)</div>
+        </div>
+
+        <!-- Side panel (desktop) / bottom sheet (phone) -->
+        <aside class="panel" id="panel">
+            <button class="sheet-handle" id="sheet-handle" aria-label="Expand or collapse"><span></span></button>
+
+            <header class="brand">
+                <div class="brand-text">
+                    <h1>Lucky Bus,</h1>
+                    <span class="tagline">Solved.</span>
+                </div>
+            </header>
+
+            <nav class="segmented" role="tablist">
+                <button class="seg active" data-tab="live" role="tab">Live tracker</button>
+                <button class="seg" data-tab="plan" role="tab">Plan a trip</button>
+            </nav>
+
+            <div class="panel-body" id="panel-body">
+                <!-- Live -->
+                <div id="tab-live" class="tab-pane">
+                    <section id="next" class="next-card muted">
+                        <div class="next-top">
+                            <span class="next-label" id="next-label">Next stop</span>
+                            <span class="next-label next-label-r" id="next-label-r">Estimated arrival</span>
+                        </div>
+                        <div class="next-main">
+                            <div class="next-where">
+                                <div id="next-name">Waiting for the bus…</div>
+                                <div id="next-dir" class="next-sub"></div>
+                            </div>
+                            <div class="next-when">
+                                <div id="next-eta"></div>
+                                <div id="next-dist" class="next-sub"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <div id="notice" class="notice" hidden></div>
+
+                    <div class="list-head">
+                        <h2 id="list-title">Upcoming stops</h2>
+                        <span class="updated" id="updated"></span>
+                    </div>
+                    <ol id="stop-list" class="timeline"></ol>
+
+                    <p class="footnote" id="live-foot">Arrival times come from the XGBoost model and the bus's live GPS. "~" means estimated from nearby stops.</p>
+                </div>
+
+                <!-- Planner -->
+                <div id="tab-plan" class="tab-pane" hidden>
+                    <div class="plan-form">
+                        <label class="field">
+                            <span>Stop</span>
+                            <select id="plan-stop"></select>
+                        </label>
+                        <div class="field">
+                            <span>Day</span>
+                            <div id="plan-days" class="chips"></div>
+                        </div>
+                        <label class="field">
+                            <span>Leaving after</span>
+                            <input id="plan-time" type="time" step="300">
+                        </label>
+                    </div>
+                    <div id="plan-results"></div>
+                    <p class="footnote" id="plan-foot"></p>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

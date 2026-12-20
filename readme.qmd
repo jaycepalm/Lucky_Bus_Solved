@@ -1,0 +1,13 @@
+---
+title: "The Lucky Bus, Solved"
+format: gfm
+---
+Introduction
+
+# User Interface (app)
+
+# XGBoost
+
+# Data Wrangling
+
+# Data Collection

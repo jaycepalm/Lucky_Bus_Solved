@@ -1,0 +1,5 @@
+flask
+requests
+xgboost>=2.0
+numpy
+gunicorn

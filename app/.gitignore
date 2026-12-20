@@ -1,0 +1,14 @@
+# secrets
+.env
+static/config.js
+
+# generated
+route_cache*.json
+__pycache__/
+.venv/
+venv/
+*.pyc
+
+# raw data (keep it out of the repo)
+data/
+*.csv
