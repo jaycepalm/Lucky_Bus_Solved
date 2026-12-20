@@ -1,11 +1,12 @@
 ---
-title: "The Lucky Bus, Solved"
+title: "The Lucky Bus, Solved."
 format: gfm
 ---
 
 [![Lucky Bus Desktop Interface](./images/desktop-ui.png)](https://lucky-bus.duckdns.org/)
 
-**[Try the live application →](https://lucky-bus.duckdns.org/)**
+
+*Check out the [live application](https://lucky-bus.duckdns.org/).*
 
 
 ## Introduction
