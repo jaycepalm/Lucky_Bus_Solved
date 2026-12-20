@@ -75,7 +75,7 @@ The model development notebook and serialized XGBoost model can be found in the 
 ## User Interface
 While developing the predictive model was the primary objective of this project, a trained model sitting in a Jupyter notebook doesn't actually help me catch the bus.
 
-I therefore employed some highly sophisticated prompt engineering (otherwise known as vibe coding) to develop an interactive web application demonstrating the model's practical applications.
+I therefore employed some highly sophisticated prompt engineering to develop an interactive web application demonstrating the model's practical applications. One might say the app was co-authored by Claude.
 
 The application includes:
 
