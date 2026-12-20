@@ -91,13 +91,12 @@ operating days for training and 20% for out-of-sample testing.
 
 An initial model achieved the following results:
 
-| Evaluation Metric            |       Result |
-|------------------------------|-------------:|
-| Mean Absolute Error          | 4.37 minutes |
-| Root Mean Squared Error      | 7.28 minutes |
-| R²                           |        0.827 |
-| Predictions within 2 minutes |       41.42% |
-| Predictions within 5 minutes |       74.02% |
+| Evaluation Metric |       Result |
+|-------------------|-------------:|
+| MAE               | 3.90 minutes |
+| R²                |        0.829 |
+| shape             |  (73375, 24) |
+| Analyzed days     |           19 |
 
 These results provide a foundation for continued model refinement as
 additional historical data becomes available.
