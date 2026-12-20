@@ -63,7 +63,7 @@ An initial model achieved the following results:
 
 | Evaluation Metric | Result |
 |---|---:|
-| Mean Absolute Error | 3.90 minutes |
+| MAE | 3.90 minutes |
 | R² | 0.829 |
 
 These results provide a foundation for continued model refinement as additional historical data becomes available.
